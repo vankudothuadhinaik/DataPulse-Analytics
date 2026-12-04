@@ -5,7 +5,9 @@ DataPulse is a demo analytics service. Automatic SQLAlchemy `Base.metadata.creat
 ## Required before production deployment
 
 - Apply the versioned Alembic migration (`alembic upgrade head`) as a controlled release step, not independently in every API worker.
+- Use a producer-generated stable `client_event_id` for retryable event delivery; verify identical retries deduplicate and payload conflicts return HTTP 409.
 - Keep `DATAPULSE_AUTO_CREATE_TABLES` disabled outside the local demo; production startup must not silently mutate schema.
+- The demo seed command writes rows only and does not create or alter tables; apply migrations before using it against a non-demo database.
 - CI applies the initial migration to PostgreSQL 16 and runs `alembic check`; endpoint tests still use SQLite, so this does not replace full PostgreSQL API integration coverage.
 - Keep `/health` as a liveness check and `/health/ready` as a dependency-aware readiness check.
 - Configure explicit CORS origins per environment; do not use wildcard origins with credentials.

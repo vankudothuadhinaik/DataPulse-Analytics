@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">DataPulse analytics architecture</title>
+  <desc id="desc">Event producers send validated events to a FastAPI service. PostgreSQL stores events and client idempotency keys. Aggregation endpoints feed a React and TypeScript analytics dashboard.</desc>
+  <defs>
+    <style>
+      .bg{fill:#0b1220}.card{fill:#111c2e;stroke:#385272;stroke-width:2}.title{fill:#f4f8ff;font:700 18px system-ui,sans-serif}.body{fill:#c2d1e4;font:14px system-ui,sans-serif}.label{fill:#78c5ff;font:700 13px system-ui,sans-serif}.line{stroke:#76b9ff;stroke-width:3;fill:none;marker-end:url(#arrow)}.note{fill:#93a8c1;font:12px system-ui,sans-serif}
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#76b9ff"/></marker>
+  </defs>
+  <rect class="bg" width="1200" height="360" rx="18"/>
+  <text x="36" y="42" class="label">EVENT ANALYTICS FLOW</text>
+  <rect class="card" x="36" y="82" width="240" height="180" rx="14"/>
+  <text class="title" x="60" y="120">Producers</text>
+  <text class="body" x="60" y="155"><tspan x="60">Stable client event ID</tspan><tspan x="60" dy="25">Schema-validated payload</tspan><tspan x="60" dy="25">Retry on transient errors</tspan></text>
+  <rect class="card" x="350" y="82" width="250" height="180" rx="14"/>
+  <text class="title" x="374" y="120">FastAPI</text>
+  <text class="body" x="374" y="155"><tspan x="374">API-key gated routes</tspan><tspan x="374" dy="25">Payload fingerprinting</tspan><tspan x="374" dy="25">Duplicate-safe inserts</tspan></text>
+  <rect class="card" x="674" y="82" width="250" height="180" rx="14"/>
+  <text class="title" x="698" y="120">PostgreSQL</text>
+  <text class="body" x="698" y="155"><tspan x="698">Versioned migrations</tspan><tspan x="698" dy="25">Unique event IDs</tspan><tspan x="698" dy="25">Time + dimension indexes</tspan></text>
+  <rect class="card" x="998" y="82" width="166" height="180" rx="14"/>
+  <text class="title" x="1022" y="120">Dashboard</text>
+  <text class="body" x="1022" y="155"><tspan x="1022">React + TS</tspan><tspan x="1022" dy="25">Aggregate APIs</tspan><tspan x="1022" dy="25">API key in memory</tspan></text>
+  <path class="line" d="M276 172 H340"/><path class="line" d="M600 172 H664"/><path class="line" d="M924 172 H988"/>
+  <text class="note" x="36" y="318">Automated coverage includes duplicate retries, conflicting IDs, aggregation, validation, auth configuration, migrations, and CORS policy.</text>
+</svg>

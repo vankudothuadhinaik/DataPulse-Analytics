@@ -1,5 +1,7 @@
 import os
 import secrets
+import hashlib
+import json
 
 from fastapi import Header, HTTPException
 
@@ -7,7 +9,7 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from .db import Base, engine, get_db
@@ -75,11 +77,38 @@ def readiness(db: Session = Depends(get_db)):
 
 @app.post("/events", status_code=201, dependencies=[Depends(require_api_key)])
 def ingest(event: EventIn, db: Session = Depends(get_db)) -> dict[str, int]:
-    obj = Event(**event.model_dump(exclude_none=True))
+    payload = event.model_dump(exclude_none=True)
+    fingerprint_payload = event.model_dump(
+        mode="json", exclude_none=True, exclude={"client_event_id"}
+    )
+    fingerprint = hashlib.sha256(
+        json.dumps(fingerprint_payload, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    obj = Event(**payload, payload_fingerprint=fingerprint)
     try:
         db.add(obj)
         db.commit()
         db.refresh(obj)
+    except IntegrityError as exc:
+        db.rollback()
+        if event.client_event_id:
+            existing = db.scalar(
+                select(Event).where(Event.client_event_id == event.client_event_id)
+            )
+            if existing is not None:
+                if secrets.compare_digest(existing.payload_fingerprint or "", fingerprint):
+                    return JSONResponse(
+                        status_code=200,
+                        content={"id": existing.id, "duplicate": True},
+                    )
+                raise HTTPException(
+                    status_code=409,
+                    detail="client_event_id was already used for a different event",
+                ) from exc
+        raise HTTPException(
+            status_code=503,
+            detail="Event could not be persisted; please retry.",
+        ) from exc
     except SQLAlchemyError as exc:
         db.rollback()
         raise HTTPException(
@@ -95,7 +124,7 @@ def metrics(db: Session = Depends(get_db)) -> Metrics:
         events=db.scalar(select(func.count(Event.id))) or 0,
         users=db.scalar(select(func.count(func.distinct(Event.user_id)))) or 0,
         sessions=db.scalar(select(func.count(func.distinct(Event.session_id)))) or 0,
-        revenue=float(db.scalar(select(func.coalesce(func.sum(Event.value), 0))) or 0),
+        value_sum=float(db.scalar(select(func.coalesce(func.sum(Event.value), 0))) or 0),
     )
 
 

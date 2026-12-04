@@ -102,7 +102,7 @@ def test_ingestion_and_analytics_endpoints():
         "events": 2,
         "users": 1,
         "sessions": 2,
-        "revenue": 12.5,
+        "value_sum": 12.5,
     }
 
     top = client.get("/analytics/top-events")
@@ -262,3 +262,56 @@ def test_event_ingestion_rolls_back_and_returns_safe_error(monkeypatch):
     }
     assert state["rolled_back"] is True
     assert "internal database details" not in response.text
+
+
+def test_event_ingestion_is_idempotent_for_matching_client_event_id():
+    event = {
+        "event_name": "purchase",
+        "user_id": "user-1",
+        "session_id": "session-1",
+        "value": 12.5,
+        "client_event_id": "checkout-evt-0001",
+    }
+    first = client.post("/events", json=event)
+    retry = client.post("/events", json=event)
+
+    assert first.status_code == 201
+    assert retry.status_code == 200
+    assert retry.json() == {"id": first.json()["id"], "duplicate": True}
+    assert client.get("/analytics/metrics").json()["events"] == 1
+
+
+def test_event_id_cannot_be_reused_for_different_payload():
+    event = {
+        "event_name": "purchase",
+        "user_id": "user-1",
+        "session_id": "session-1",
+        "client_event_id": "checkout-evt-0002",
+    }
+    first = client.post("/events", json=event)
+    conflicting = client.post(
+        "/events", json={**event, "event_name": "refund"}
+    )
+
+    assert first.status_code == 201
+    assert conflicting.status_code == 409
+    assert client.get("/analytics/metrics").json()["events"] == 1
+
+
+def test_idempotency_fingerprint_normalizes_timezone_offsets():
+    base = {
+        "event_name": "purchase",
+        "user_id": "user-1",
+        "session_id": "session-1",
+        "client_event_id": "checkout-evt-timezone",
+    }
+    first = client.post(
+        "/events", json={**base, "occurred_at": "2026-01-01T10:00:00+05:30"}
+    )
+    retry = client.post(
+        "/events", json={**base, "occurred_at": "2026-01-01T04:30:00+00:00"}
+    )
+
+    assert first.status_code == 201
+    assert retry.status_code == 200
+    assert retry.json() == {"id": first.json()["id"], "duplicate": True}

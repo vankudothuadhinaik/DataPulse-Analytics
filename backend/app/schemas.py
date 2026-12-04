@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 
 NonBlankEventName = Annotated[
@@ -19,6 +19,9 @@ NonBlankCountry = Annotated[
 NonBlankDevice = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)
 ]
+ClientEventId = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)
+]
 
 
 class EventIn(BaseModel):
@@ -31,10 +34,20 @@ class EventIn(BaseModel):
     device: NonBlankDevice = "desktop"
     value: float = Field(default=0, ge=0, allow_inf_nan=False)
     occurred_at: datetime | None = None
+    client_event_id: ClientEventId | None = None
+
+    @field_validator("occurred_at")
+    @classmethod
+    def normalize_occurred_at_to_utc_naive(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            return value
+        return value.astimezone(UTC).replace(tzinfo=None)
 
 
 class Metrics(BaseModel):
     events: int
     users: int
     sessions: int
-    revenue: float
+    value_sum: float

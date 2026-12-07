@@ -1,22 +1,25 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import "./style.css";
 
 const API = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
+type Metrics = { events: number; users: number; sessions: number; value_sum: number };
+type TopEvent = { event: string; count: number };
 
 function App() {
-  const [metrics, setMetrics] = useState<any>({});
-  const [topEvents, setTopEvents] = useState<any[]>([]);
+  const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [topEvents, setTopEvents] = useState<TopEvent[]>([]);
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
     const headers = apiKey ? { "X-API-Key": apiKey } : undefined;
-    setMetrics({});
+    setMetrics(null);
+    setHasLoaded(false);
     setTopEvents([]);
     setLoading(true);
     Promise.all([
@@ -33,9 +36,10 @@ function App() {
         setMetrics(nextMetrics);
         setTopEvents(nextEvents);
         setError("");
+        setHasLoaded(true);
       })
-      .catch((cause) => {
-        if (cause.name !== "AbortError") {
+      .catch((cause: unknown) => {
+        if (!(cause instanceof Error) || cause.name !== "AbortError") {
           setError("Could not load analytics. Check the API address and API key.");
         }
       })
@@ -49,12 +53,15 @@ function App() {
     event.preventDefault();
     setApiKey(apiKeyInput.trim());
   }
+  const maxEventCount = Math.max(...topEvents.map((entry) => entry.count), 1);
 
   return (
     <main>
       <header>
         <div><b>DATAPULSE</b><h1>Analytics overview</h1><p>Product-event intelligence dashboard.</p></div>
-        <span>{error ? "● API unavailable" : "● Analytics dashboard"}</span>
+        <span className={error ? "status status-error" : loading ? "status status-loading" : "status status-live"}>
+          {error ? "API unavailable" : loading ? "Connecting…" : hasLoaded ? "Live data" : "Not connected"}
+        </span>
       </header>
       {error && <p role="alert" className="error-message">{error}</p>}
       <form className="api-key-form" onSubmit={connectDashboard}>
@@ -74,24 +81,32 @@ function App() {
       </form>
       <section className="cards">
         {[
-          ["Events", metrics.events ?? 0],
-          ["Users", metrics.users ?? 0],
-          ["Sessions", metrics.sessions ?? 0],
-          ["Event value", new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(metrics.revenue ?? 0)],
+          ["Events", metrics?.events ?? 0],
+          ["Users", metrics?.users ?? 0],
+          ["Sessions", metrics?.sessions ?? 0],
+          ["Event value", new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(metrics?.value_sum ?? 0)],
         ].map(([label, value]) => (
           <article key={label}><small>{label}</small><strong>{value}</strong></article>
         ))}
       </section>
       <section className="panel">
         <h2>Top events</h2>
-        <ResponsiveContainer width="100%" height={320}>
-          <BarChart data={topEvents}>
-            <XAxis dataKey="event" />
-            <YAxis allowDecimals={false} />
-            <Tooltip />
-            <Bar dataKey="count" />
-          </BarChart>
-        </ResponsiveContainer>
+        {topEvents.length === 0 ? <p>No events to display yet.</p> : (
+          <div className="event-chart" role="list" aria-label="Top events by count">
+            {topEvents.map((item) => {
+              const width = Math.max(2, (item.count / maxEventCount) * 100);
+              return (
+                <div className="event-row" role="listitem" key={item.event}>
+                  <span className="event-name" title={item.event}>{item.event}</span>
+                  <div className="bar-track" aria-hidden="true">
+                    <div className="bar-fill" style={{ width: `${width}%` }} />
+                  </div>
+                  <strong className="event-count">{item.count}</strong>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
     </main>
   );

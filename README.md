@@ -78,6 +78,10 @@ Review `.env.example` before deployment. The credentials in Compose defaults are
 
 For a hosted backend, configure `DATAPULSE_API_KEY` as a secret and set `ENVIRONMENT=production`; Compose passes both values to the API container. Before starting the API on a new or upgraded database, run `cd backend && alembic upgrade head` as a controlled release step; CI checks the initial migration against PostgreSQL and runs `alembic check`. Send the configured key in the `X-API-Key` header for `POST /events`, `GET /analytics/metrics`, and `GET /analytics/top-events`. The dashboard provides an API-key field for protected analytics requests; the key is held in React memory only and is not written to local storage or baked into the frontend bundle. In production mode, these routes return HTTP 503 if the key is not configured and HTTP 401 if the supplied key is missing or incorrect. Health endpoints remain unauthenticated for orchestration. Use HTTPS and a secret manager; do not put the key in source control or a public `VITE_` build variable.
 
+## Verification evidence
+
+The [latest recorded successful CI run](https://github.com/vankudothuadhinaik/DataPulse-Analytics/actions/runs/47817564010) covers backend endpoint behavior, payload validation, PostgreSQL migrations, and the frontend build. The architecture graphic above documents component flow; it is not a captured dashboard screenshot. Use the local run instructions to view the interactive dashboard at http://localhost:5173.
+
 ## Scope
 
 This is a learning/demo project, not a production analytics service. The shared API key is a service-level gate, not per-user authorization. Ingestion rate limits, retention/deletion controls, operational observability, and broader frontend workflows remain future work.
